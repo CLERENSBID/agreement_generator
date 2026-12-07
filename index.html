@@ -1,0 +1,75 @@
+<!-- IFBF sponsorship form: bare-bones example. All prices are PLACEHOLDERS. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<form id="ifbf-form" style="max-width:480px;font-family:sans-serif">
+  <h3>IFBF 2027 – Sponsorship</h3>
+  <label>Company<br><input name="company" required></label><br><br>
+  <label>Contact name<br><input name="name" required></label><br><br>
+  <label>Email<br><input name="email" type="email" required></label><br><br>
+
+  <label>Sponsorship level<br>
+    <select name="level" required>
+      <option value="Gold|10000">Gold – €10,000 (placeholder)</option>
+      <option value="Silver|6000">Silver – €6,000 (placeholder)</option>
+      <option value="Bronze|3000">Bronze – €3,000 (placeholder)</option>
+    </select>
+  </label><br><br>
+
+  <b>Extra tickets</b><br>
+  <label>Conference <input name="conf" type="number" min="0" value="0" data-price="800"></label><br>
+  <label>Dinner <input name="dinner" type="number" min="0" value="0" data-price="150"></label><br>
+  <label>Site visit <input name="visit" type="number" min="0" value="0" data-price="100"></label><br><br>
+
+  <label><input type="checkbox" required> I agree to the processing of my data as set out in the privacy notice.</label><br><br>
+  <p>Total: <b id="total">€0</b></p>
+  <button>Generate agreement</button>
+</form>
+<pre id="preview" style="font-family:sans-serif;white-space:pre-wrap"></pre>
+<a id="dl" style="display:none">Download PDF</a>
+
+<script>
+const form = document.getElementById('ifbf-form'), f = form.elements;
+const eur = n => '€' + n.toLocaleString('en-GB');
+
+function calc() {
+  const [level, base] = f.level.value.split('|');
+  const items = [[`${level} sponsorship`, 1, +base]];
+  for (const k of ['conf', 'dinner', 'visit']) {
+    const q = +f[k].value;
+    if (q) items.push([f[k].parentElement.textContent.trim() + ' ticket', q, q * f[k].dataset.price]);
+  }
+  const total = items.reduce((s, i) => s + i[2], 0);
+  document.getElementById('total').textContent = eur(total);
+  return { level, items, total };
+}
+form.addEventListener('input', calc); calc();
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const { items, total } = calc();
+  const doc = new jspdf.jsPDF();
+  let y = 20;
+  const out = [];
+  const line = (t, size = 11) => { doc.setFontSize(size); doc.text(t, 20, y); y += 8; out.push(t); };
+
+  line('IFBF 2027 – Sponsorship Agreement (DRAFT)', 16); y += 4;
+  line(`Date: ${new Date().toLocaleDateString('en-GB')}`);
+  line(`Sponsor: ${f.company.value}`);
+  line(`Contact: ${f.name.value} (${f.email.value})`); y += 4;
+  items.forEach(([d, q, p]) => line(`${q} x ${d}: ${eur(p)}`));
+  line(`Total (excl. VAT): ${eur(total)}`, 12); y += 6;
+  line('[Terms and conditions to be inserted]');
+  line('Subject to confirmation by IFBF. Not binding until signed by both parties.');
+
+  // Show the agreement on the page (works even where downloads are blocked)
+  document.getElementById('preview').textContent = out.join('\n');
+  const a = document.getElementById('dl');
+  a.href = URL.createObjectURL(doc.output('blob'));
+  a.download = `IFBF-sponsorship-${f.company.value}.pdf`;
+  a.style.display = 'inline';
+
+  // To email the PDF to IFBF, send it to WordPress (needs a form plugin or a small custom endpoint):
+  // const fd = new FormData(f); fd.append('pdf', doc.output('blob'));
+  // fetch('/wp-json/ifbf/v1/submit', { method: 'POST', body: fd });
+});
+</script>
